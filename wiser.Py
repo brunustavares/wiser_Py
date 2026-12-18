@@ -11,7 +11,7 @@
 # @copyright  Copyright (C) 2024-present Bruno Tavares
 # @license    GNU General Public License v3 or later
 #             https://www.gnu.org/licenses/gpl-3.0.html
-# @version    2026112501
+# @version    2026121501
 # @date       2024-02-20
 #
 # This program is free software: you can redistribute it and/or modify
@@ -28,10 +28,13 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 #
 
-from fileinput import filename
 import sys
 import os
-from urllib import response
+
+# variáveis de configuração
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+auth_lib_bdint = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wiseflow', 'auth_lib_bdint.php')
+
 import mysql.connector
 import requests
 import json
@@ -42,12 +45,14 @@ import smtplib, ssl
 import random
 import string
 import base64
+from fileinput import filename
+from urllib import response
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 from functools import wraps
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
-from flask import Flask, redirect, render_template, request, session, send_file
+from flask import Flask, redirect, render_template, request, session, send_file, send_from_directory
 from flask_session import Session
 from waitress import serve
 from endpoints import call_endpoint
@@ -90,9 +95,6 @@ LOG_TPLT = "activity_log.html"
 SETPWD_TPLT = "set_pwd.html"
 ERROR_TPLT = "error.html"
 SETUP_TPLT = "setup.html"
-
-# ficheiros de configuração
-auth_lib_bdint = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wiseflow', 'auth_lib_bdint.php')
 
 # obter parâmetros de configuração a partir do ficheiro
 with open(auth_lib_bdint, "r") as wf_cfg_file:
@@ -540,7 +542,7 @@ def build_query(sys=None, lect_year=None, student=None, date=None, bio=None, sta
                                            COUNT(*) AS T_insc \
                                     FROM lead.alunos_inscricoes \
                                     WHERE CD_LECTIVO = %s \
-                                        AND TURMA_MOODLE LIKE \"\___\___\" \
+                                        AND TURMA_MOODLE LIKE '\\___\\___' \
                                     GROUP BY UC_cod, aval \
                                    ) AS modo_ava ON (modo_ava.al = flows.al AND modo_ava.aval = flows.prova AND modo_ava.UC_cod = flows.UC_cod) \
                      ORDER BY flows.UC_cod, flows.prova;"
@@ -696,7 +698,7 @@ def export_2_CSV(result, fields, filename, dictionary=False):
         else:
             writer.writerows(result)
 
-    file = {"filename": filename, "url": "https://mdlws.uab.pt/wiser_py/" + filename}
+    file = {"filename": filename, "url": request.host_url + filename}
 
     return file
 
@@ -852,7 +854,7 @@ def get_wf_subs(stdid, stdnum, stdname, flowid, flowtitle, flowsubtitle, flowtyp
 
     merge_files(files, filename)
     
-    file = {"filename": filename, "url": "https://mdlws.uab.pt/wiser_py/" + filename}
+    file = {"filename": filename, "url": request.host_url + filename}
 
     return file
 
@@ -1649,7 +1651,7 @@ def sanitize(string):
 # configuração da aplicação
 app = Flask(__name__)
 
-BUILD = "2026112501"  # YYYYMMDDHH
+BUILD = "2026121501"  # YYYYMMDDHH
 
 # SECRET_KEY
 app.secret_key = "RaK7ng8-UCKWZnW6"
@@ -1927,6 +1929,13 @@ def is_sosusr(usrid):
     wf_db.close()
 
     return None if sosusr_flag == 0 else 1
+
+
+# expõe ficheiros temporários
+@app.route("/tmp/<path:filename>")
+@login_required
+def serve_tmp(filename):
+    return send_from_directory("tmp", filename)
 
 
 # exporta a IdUC p/ PDF
@@ -2264,7 +2273,7 @@ def sentinelf_reported():
             write_activity_log("list", "Sentinel_F graph", key, session["user_id"], session["T_usage"])
 
             return render_template(USER_GRAPH_TPLT,
-                                   graph="https://mdlws.uab.pt/wiser_py/" + session["tmp_graph_file"],
+                                   graph=request.host_url + session["tmp_graph_file"],
                                    user_monitor=True)
 
         wf_db_cursor.close()
@@ -3896,7 +3905,7 @@ def user_report():
             write_activity_log("list", "graph", ("std_" + str(request.form.get("student"))), session["user_id"], session["T_usage"])
 
             return render_template(USER_GRAPH_TPLT,
-                                   graph="https://mdlws.uab.pt/wiser_py/" + session["tmp_graph_file"],
+                                   graph=request.host_url + session["tmp_graph_file"],
                                    user_history=True)
 
         elif request.form.get("report") == "report_single":
@@ -4551,7 +4560,7 @@ if __name__ == "__main__":
     # versão de teste
     
         # waitress
-    # serve(app, host='0.0.0.0', port=5099)
+    serve(app, host='0.0.0.0', port=5099)
 
         # Flask
     # app.run(host="0.0.0.0", port=5099, debug=True)
@@ -4560,7 +4569,7 @@ if __name__ == "__main__":
     # versão de produção
 
         # waitress
-    serve(app, host='0.0.0.0', port=5000)
+    # serve(app, host='0.0.0.0', port=5000)
 
         # Flask
     # app.run(host="0.0.0.0", port=5000, debug=False)

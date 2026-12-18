@@ -1,4 +1,8 @@
+__pycache__/
 bak/
+flask_session/
+tmp/*
+!tmp/dummy.txt
 plataformaberta/auth_lib_mdl.php
 plataformaberta/*.bat
 static/DB/system_prompt_generator.md
